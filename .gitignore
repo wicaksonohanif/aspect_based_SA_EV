@@ -37,6 +37,11 @@ scratch/
 journal/
 docs/
 
+# === Specific Notebooks ===
+notebooks/01_*.ipynb
+notebooks/02_*.ipynb
+notebooks/04_*.ipynb
+
 # === Logs, IDE, & OS ===
 *.log
 logs/
