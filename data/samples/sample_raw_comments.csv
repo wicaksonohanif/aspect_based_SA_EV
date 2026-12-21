@@ -1,0 +1,13 @@
+comment_id,video_id,user_id_hash,text_original,like_count,published_at,updated_at,extracted_at
+DEMO_RAW_001,DEMO_VID_001,anon_demo_user_101,"SPKLU di rest area tol Trans Jawa sekarang makin banyak dan fast charging 120kW sangat membantu.",48,2026-09-01 14:00:00,2026-09-01 14:00:00,2026-09-15 12:00:00
+DEMO_RAW_002,DEMO_VID_002,anon_demo_user_102,"Antrean SPKLU pas musim mudik lebaran masih lumayan panjang di beberapa titik.",65,2026-09-02 00:00:00,2026-09-02 00:00:00,2026-09-15 12:00:00
+DEMO_RAW_003,DEMO_VID_002,anon_demo_user_103,"Harga mobil listrik Tiongkok sekarang jauh lebih kompetitif dibanding mobil bensin sekelasnya.",89,2026-09-03 06:00:00,2026-09-03 06:00:00,2026-09-15 12:00:00
+DEMO_RAW_004,DEMO_VID_004,anon_demo_user_104,"Khawatir harga jual kembalinya anjlok setelah 3 tahun pemakaian karena teknologi cepat berubah.",62,2026-09-03 21:00:00,2026-09-03 21:00:00,2026-09-15 12:00:00
+DEMO_RAW_005,DEMO_VID_001,anon_demo_user_105,"Interior terasa mewah, layar sentuhnya responsif, dan kabin sangat senyap saat dipakai di tol.",93,2026-09-04 22:00:00,2026-09-04 22:00:00,2026-09-15 12:00:00
+DEMO_RAW_006,DEMO_VID_003,anon_demo_user_106,"Suspensi agak keras saat melewati jalan berlubang dan polisi tidur.",44,2026-09-05 08:00:00,2026-09-05 08:00:00,2026-09-15 12:00:00
+DEMO_RAW_007,DEMO_VID_005,anon_demo_user_107,"Garansi baterai seumur hidup untuk pemilik pertama bikin jauh lebih tenang.",81,2026-09-06 14:00:00,2026-09-06 14:00:00,2026-09-15 12:00:00
+DEMO_RAW_008,DEMO_VID_004,anon_demo_user_108,"Inden suku cadang bodi setelah kecelakaan ringan masih menunggu cukup lama.",59,2026-09-07 00:00:00,2026-09-07 00:00:00,2026-09-15 12:00:00
+DEMO_RAW_009,DEMO_VID_002,anon_demo_user_109,"Harganya bersaing, fitur melimpah, tapi jaringan diler di daerah perlu diperluas lagi.",76,2026-09-07 20:00:00,2026-09-07 20:00:00,2026-09-15 12:00:00
+DEMO_RAW_010,DEMO_VID_001,anon_demo_user_110,"Biaya cas murah dan kabin nyaman, cuma pas mudik antre SPKLU masih jadi PR.",84,2026-09-08 01:00:00,2026-09-08 01:00:00,2026-09-15 12:00:00
+DEMO_RAW_011,DEMO_VID_005,anon_demo_user_111,"Build quality rapi banget dan garansi baterainya panjang, worth it buat harian.",63,2026-09-08 06:00:00,2026-09-08 06:00:00,2026-09-15 12:00:00
+DEMO_RAW_012,DEMO_VID_001,anon_demo_user_112,"Mantap reviewnya bang, sangat informatif buat referensi.",11,2026-09-08 11:00:00,2026-09-08 11:00:00,2026-09-15 12:00:00

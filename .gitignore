@@ -1,0 +1,48 @@
+# === Secrets & Environment ===
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# === Virtual Environments & Python Cache ===
+venv/
+.venv/
+env/
+deeplearning/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# === Jupyter Checkpoints ===
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
+
+# === Heavy Model Weights & Archives ===
+models/
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.zip
+*.tar.gz
+outputs/**/*.zip
+
+# === Data Folders (Dummy, Interim, Processed) ===
+data/dummy/
+data/interim/
+data/processed/
+
+# === Scratch, Journal, & Docs ===
+scratch/
+journal/
+docs/
+
+# === Logs, IDE, & OS ===
+*.log
+logs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*

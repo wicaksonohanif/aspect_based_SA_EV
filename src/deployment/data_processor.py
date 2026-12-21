@@ -5,10 +5,25 @@ from src.preprocessing.text_cleaner import TextCleaner
 
 ASPECTS = ['infra', 'ekonomi', 'kualitas', 'purnajual']
 ASPECT_NAMES = {
-    'infra_sentiment': 'Infrastruktur',
-    'ekonomi_sentiment': 'Ekonomi & Harga',
-    'kualitas_sentiment': 'Kualitas & Durabilitas',
-    'purnajual_sentiment': 'Purnajual & Layanan'
+    'infra_sentiment': 'Infrastructure',
+    'ekonomi_sentiment': 'Economy & Price',
+    'kualitas_sentiment': 'Quality & Durability',
+    'purnajual_sentiment': 'After-Sales & Service'
+}
+
+SENTIMENT_DISPLAY_MAP = {
+    'positif': 'Positive',
+    'netral': 'Neutral',
+    'negatif': 'Negative',
+}
+
+SENTIMENT_INTERNAL_MAP = {
+    'positive': 'positif',
+    'neutral': 'netral',
+    'negative': 'negatif',
+    'positif': 'positif',
+    'netral': 'netral',
+    'negatif': 'negatif',
 }
 
 STANDARD_COLUMNS = [
@@ -55,7 +70,8 @@ class DashboardDataProcessor:
 
             if all_sentiments:
                 sent_series = pd.Series(all_sentiments)
-                top_sent = sent_series.mode()[0].capitalize() if not sent_series.empty else "Netral"
+                raw_top_sent = sent_series.mode()[0] if not sent_series.empty else "netral"
+                top_sent = SENTIMENT_DISPLAY_MAP.get(raw_top_sent, raw_top_sent.capitalize())
                 pos_count = (sent_series == "positif").sum()
                 neu_count = (sent_series == "netral").sum()
                 neg_count = (sent_series == "negatif").sum()
@@ -89,17 +105,18 @@ class DashboardDataProcessor:
                 s_counts = df[col].astype(str).str.lower().value_counts()
                 for sent in ['positif', 'netral', 'negatif']:
                     records.append({
-                        'Aspek': name,
-                        'Sentimen': sent.capitalize(),
-                        'Jumlah': int(s_counts.get(sent, 0))
+                        'Aspect': name,
+                        'Sentiment': SENTIMENT_DISPLAY_MAP[sent],
+                        'Count': int(s_counts.get(sent, 0))
                     })
         return pd.DataFrame(records)
 
-    def filter_top_liked_comments(self, df, aspect_col="kualitas_sentiment", sentiment="positif", top_n=5):
+    def filter_top_liked_comments(self, df, aspect_col="kualitas_sentiment", sentiment="Positive", top_n=5):
         if aspect_col not in df.columns:
             return pd.DataFrame()
 
-        filtered = df[df[aspect_col].astype(str).str.lower() == sentiment.lower()].copy()
+        target_sent = SENTIMENT_INTERNAL_MAP.get(sentiment.lower(), sentiment.lower())
+        filtered = df[df[aspect_col].astype(str).str.lower() == target_sent].copy()
         
         if "like_count" in filtered.columns:
             filtered["like_count"] = pd.to_numeric(filtered["like_count"], errors="coerce").fillna(0).astype(int)
@@ -126,23 +143,23 @@ class DashboardDataProcessor:
         all_sentiments = []
         for col in aspect_cols:
             valid_sents = df[col].dropna().astype(str).str.lower().tolist()
-            valid_sents = [s.capitalize() for s in valid_sents if s in ['positif', 'netral', 'negatif']]
+            valid_sents = [SENTIMENT_DISPLAY_MAP[s] for s in valid_sents if s in ['positif', 'netral', 'negatif']]
             all_sentiments.extend(valid_sents)
         
         if not all_sentiments:
-            return pd.DataFrame([{"Sentimen": "Positif", "Jumlah": 0}, {"Sentimen": "Netral", "Jumlah": 0}, {"Sentimen": "Negatif", "Jumlah": 0}])
+            return pd.DataFrame([{"Sentiment": "Positive", "Count": 0}, {"Sentiment": "Neutral", "Count": 0}, {"Sentiment": "Negative", "Count": 0}])
 
         s_counts = pd.Series(all_sentiments).value_counts()
         records = [
-            {"Sentimen": "Positif", "Jumlah": int(s_counts.get("Positif", 0))},
-            {"Sentimen": "Netral", "Jumlah": int(s_counts.get("Netral", 0))},
-            {"Sentimen": "Negatif", "Jumlah": int(s_counts.get("Negatif", 0))},
+            {"Sentiment": "Positive", "Count": int(s_counts.get("Positive", 0))},
+            {"Sentiment": "Neutral", "Count": int(s_counts.get("Neutral", 0))},
+            {"Sentiment": "Negative", "Count": int(s_counts.get("Negative", 0))},
         ]
         return pd.DataFrame(records)
 
     def prepare_cooccurrence_matrix(self, df):
         aspect_cols = [f"{a}_sentiment" for a in ASPECTS]
-        aspect_display_names = ['Infrastruktur', 'Ekonomi', 'Kualitas', 'Purnajual']
+        aspect_display_names = ['Infrastructure', 'Economy', 'Quality', 'After-Sales']
         
         matrix = np.zeros((4, 4), dtype=int)
         for i, col1 in enumerate(aspect_cols):
@@ -170,9 +187,9 @@ class DashboardDataProcessor:
                 for _, row in sub.iterrows():
                     if row["sent"] in ["positif", "netral", "negatif"]:
                         records.append({
-                            "Sentimen": row["sent"].capitalize(),
-                            "Jumlah Kata": int(row["word_count"]),
-                            "Aspek": name
+                            "Sentiment": SENTIMENT_DISPLAY_MAP[row["sent"]],
+                            "Word Count": int(row["word_count"]),
+                            "Aspect": name
                         })
                         
         return pd.DataFrame(records)

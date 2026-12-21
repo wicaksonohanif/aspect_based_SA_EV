@@ -9,13 +9,17 @@ import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
 from wordcloud import WordCloud
-import matplotlib.pyplot as plt
 
 # Ensure project root is in sys.path
 sys.path.append(os.path.abspath("."))
 
 from src.deployment.model_loader import XLMInferenceEngine, ASPECTS
-from src.deployment.data_processor import DashboardDataProcessor, ASPECT_NAMES, STANDARD_COLUMNS
+from src.deployment.data_processor import (
+    DashboardDataProcessor,
+    ASPECT_NAMES,
+    STANDARD_COLUMNS,
+    SENTIMENT_DISPLAY_MAP,
+)
 
 def generate_excel_template():
     buffer = io.BytesIO()
@@ -23,12 +27,12 @@ def generate_excel_template():
         "comment_id": "c_sample_001",
         "video_id": "v_sample_101",
         "user_id_hash": "usr_abc123",
-        "text_original": "Mobil listrik ini harganya sangat terjangkau tapi build quality nya bagus banget.",
+        "text_original": "This electric car is very affordable and the build quality is impressive.",
         "like_count": 15,
         "published_at": "2026-09-01 10:00:00",
         "updated_at": "2026-09-01 10:00:00",
         "extracted_at": "2026-09-02 12:00:00",
-        "text_cleaned": "mobil listrik ini harganya sangat terjangkau tapi build quality nya bagus banget",
+        "text_cleaned": "this electric car is very affordable and the build quality is impressive",
         "infra_sentiment": None,
         "ekonomi_sentiment": "positif",
         "kualitas_sentiment": "positif",
@@ -162,16 +166,16 @@ st.markdown("""
         margin-bottom: 12px;
         box-shadow: 0 2px 6px rgba(0,0,0,0.25);
     }
-    .badge-positif { background-color: #1b4332; color: #75b798; padding: 4px 10px; border-radius: 12px; font-weight: 600; font-size: 0.8rem; }
-    .badge-netral { background-color: #433511; color: #ffda6a; padding: 4px 10px; border-radius: 12px; font-weight: 600; font-size: 0.8rem; }
-    .badge-negatif { background-color: #4c1d24; color: #ea868f; padding: 4px 10px; border-radius: 12px; font-weight: 600; font-size: 0.8rem; }
+    .badge-positif, .badge-positive { background-color: #1b4332; color: #75b798; padding: 4px 10px; border-radius: 12px; font-weight: 600; font-size: 0.8rem; }
+    .badge-netral, .badge-neutral { background-color: #433511; color: #ffda6a; padding: 4px 10px; border-radius: 12px; font-weight: 600; font-size: 0.8rem; }
+    .badge-negatif, .badge-negative { background-color: #4c1d24; color: #ea868f; padding: 4px 10px; border-radius: 12px; font-weight: 600; font-size: 0.8rem; }
 </style>
 
 """, unsafe_allow_html=True)
 
 
 # Cache Model & Processor Initialization
-@st.cache_resource(show_spinner="Memuat Pipeline Model XLM-RoBERTa...")
+@st.cache_resource(show_spinner="Loading XLM-RoBERTa Model Pipeline...")
 def get_xlm_engine():
     try:
         return XLMInferenceEngine()
@@ -185,6 +189,27 @@ def get_data_processor():
 processor = get_data_processor()
 
 
+def render_wordcloud(texts, width, height, colormap, stopwords, empty_msg, max_words=80):
+    """Generate and render a WordCloud directly as an RGB image without matplotlib backend issues."""
+    combined_text = " ".join([t.strip() for t in texts if str(t).strip()])
+    if len(combined_text) <= 5:
+        st.info(empty_msg)
+        return
+    try:
+        wc = WordCloud(
+            width=width,
+            height=height,
+            background_color="#161b22",
+            colormap=colormap,
+            max_words=max_words,
+            collocations=False,
+            stopwords=stopwords,
+        ).generate(combined_text)
+        st.image(wc.to_array(), use_container_width=True)
+    except ValueError:
+        st.info(empty_msg)
+
+
 # 1. Top Header Banner Render (4:1 Ratio)
 def render_header_banner():
     banner_path = Path("assets/banner.jpg")
@@ -193,8 +218,8 @@ def render_header_banner():
     else:
         st.markdown("""
         <div class="banner-fallback">
-            <h1 class="banner-title">🚗 EV China ABSA Analytics Dashboard</h1>
-            <p class="banner-subtitle">Platform Intelijen Sentiment Analysis Komentar Consumer EV China di Indonesia (XLM-RoBERTa Engine)</p>
+            <h1 class="banner-title">🚗 Chinese EV ABSA Analytics Dashboard</h1>
+            <p class="banner-subtitle">Aspect-Based Sentiment Intelligence Platform for Chinese EV Public Opinion in Indonesia (XLM-RoBERTa Engine)</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -214,19 +239,21 @@ nav_selection = st.sidebar.radio(
 # ==============================================================================
 if nav_selection == "ANALYTICS":
     st.title("Sentiment Analytics")
-    sample_path = Path("data/interim/valid_labeled_comments.csv")
+    public_sample_path = Path("data/samples/sample_labeled_comments.csv")
+    local_sample_path = Path("data/interim/valid_labeled_comments.csv")
+    sample_path = public_sample_path if public_sample_path.exists() else local_sample_path
     
     col_up_title, col_up_sample, col_up_dl = st.columns([2, 1.2, 1.2])
     with col_up_title:
-        st.markdown("#### 📂 Unggah Data Master Berlabel (CSV / XLSX)")
+        st.markdown("#### 📂 Upload Master Labeled Dataset (CSV / XLSX)")
     with col_up_sample:
         if sample_path.exists():
-            if st.button("📊 Gunakan Data Sampel", use_container_width=True, help="Muat data sampel valid_labeled_comments.csv"):
+            if st.button("📊 Load Sample Data", use_container_width=True, help=f"Load sample dataset {sample_path.name}"):
                 st.session_state["mode1_use_sample"] = True
     with col_up_dl:
         excel_template_bytes = generate_excel_template()
         st.download_button(
-            label="📄 Unduh Template XLSX",
+            label="📄 Download XLSX Template",
             data=excel_template_bytes,
             file_name="template_master_labeled_comments.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -234,7 +261,7 @@ if nav_selection == "ANALYTICS":
         )
 
     uploaded_file = st.file_uploader(
-        "Pilih file CSV atau XLSX master yang berisi label 4 aspek:",
+        "Select a master CSV or XLSX file containing 4-aspect sentiment labels:",
         type=["csv", "xlsx"],
         key="mode1_main_uploader",
         label_visibility="collapsed"
@@ -249,19 +276,19 @@ if nav_selection == "ANALYTICS":
                 df_labeled = pd.read_excel(uploaded_file)
             else:
                 df_labeled = pd.read_csv(uploaded_file, encoding="utf-8-sig")
-            st.success(f"Berhasil memuat berkas: `{uploaded_file.name}` ({len(df_labeled):,} baris data)")
+            st.success(f"Successfully loaded file: `{uploaded_file.name}` ({len(df_labeled):,} rows)")
         except Exception as e:
-            st.error(f"❌ Gagal membaca file: {e}")
+            st.error(f"❌ Failed to read file: {e}")
             st.stop()
     elif st.session_state.get("mode1_use_sample", False) and sample_path.exists():
         try:
             df_labeled = pd.read_csv(sample_path, encoding="utf-8-sig")
-            st.info(f"💡 Menggunakan Data Sampel Bawaan: `valid_labeled_comments.csv` ({len(df_labeled):,} baris data)")
+            st.info(f"💡 Using Built-in Sample Data: `{sample_path.name}` ({len(df_labeled):,} rows)")
         except Exception as e:
-            st.error(f"❌ Gagal membaca file data sampel: {e}")
+            st.error(f"❌ Failed to read sample data file: {e}")
             st.stop()
     else:
-        st.info("👆 Silakan unggah berkas data berlabel Anda atau klik **Gunakan Data Sampel** untuk langsung menganalisis data bawaan.")
+        st.info("👆 Please upload your labeled dataset or click **Load Sample Data** to explore the dashboard.")
         st.stop()
 
     st.markdown("---")
@@ -275,7 +302,7 @@ if nav_selection == "ANALYTICS":
     with kpi1:
         st.markdown(f"""
         <div class="kpi-card">
-            <div class="kpi-title">Total Komentar</div>
+            <div class="kpi-title">Total Comments</div>
             <div class="kpi-value">{metrics['total_comments']:,}</div>
         </div>
         """, unsafe_allow_html=True)
@@ -283,15 +310,15 @@ if nav_selection == "ANALYTICS":
     with kpi2:
         st.markdown(f"""
         <div class="kpi-card">
-            <div class="kpi-title">Video YouTube</div>
-            <div class="kpi-value">{metrics['videos_analyzed']:,} <span style="font-size: 0.9rem; color: #7f8c8d;">Video</span></div>
+            <div class="kpi-title">YouTube Videos</div>
+            <div class="kpi-value">{metrics['videos_analyzed']:,} <span style="font-size: 0.9rem; color: #7f8c8d;">Videos</span></div>
         </div>
         """, unsafe_allow_html=True)
 
     with kpi3:
         st.markdown(f"""
         <div class="kpi-card">
-            <div class="kpi-title">Cakupan Ber-Aspek</div>
+            <div class="kpi-title">Aspect Coverage</div>
             <div class="kpi-value">{metrics['aspect_coverage_pct']:.1f}%</div>
         </div>
         """, unsafe_allow_html=True)
@@ -299,7 +326,7 @@ if nav_selection == "ANALYTICS":
     with kpi4:
         st.markdown(f"""
         <div class="kpi-card">
-            <div class="kpi-title">Aspek Paling Dominan</div>
+            <div class="kpi-title">Top Aspect</div>
             <div class="kpi-value" style="font-size: 1.3rem;">{metrics['top_aspect']}</div>
         </div>
         """, unsafe_allow_html=True)
@@ -307,7 +334,7 @@ if nav_selection == "ANALYTICS":
     with kpi5:
         st.markdown(f"""
         <div class="kpi-card">
-            <div class="kpi-title">Sentimen Dominan</div>
+            <div class="kpi-title">Dominant Sentiment</div>
             <div class="kpi-value" style="font-size: 1.3rem;">{metrics['top_sentiment']}</div>
         </div>
         """, unsafe_allow_html=True)
@@ -324,7 +351,7 @@ if nav_selection == "ANALYTICS":
 
     # TAB 1: EXECUTIVE OVERVIEW (Strict 2-Column Grid Layout)
     with tab_overview:
-        st.subheader("📈 Ringkasan Visual Distribusi Sentimen & Aspek")
+        st.subheader("📈 Sentiment & Aspect Distribution Overview")
         df_aspect_sent = processor.prepare_aspect_sentiment_df(df_labeled)
 
         # ROW 1 (2 Columns): Grouped Bar Chart & Overall Sentiment Pie Chart
@@ -334,28 +361,28 @@ if nav_selection == "ANALYTICS":
             if not df_aspect_sent.empty:
                 fig_bar = px.bar(
                     df_aspect_sent,
-                    x="Aspek",
-                    y="Jumlah",
-                    color="Sentimen",
+                    x="Aspect",
+                    y="Count",
+                    color="Sentiment",
                     barmode="group",
-                    color_discrete_map={"Positif": "#2ecc71", "Netral": "#f1c40f", "Negatif": "#e74c3c"},
-                    title="Perbandingan Distribusi Sentimen per Aspek",
+                    color_discrete_map={"Positive": "#2ecc71", "Neutral": "#f1c40f", "Negative": "#e74c3c"},
+                    title="Sentiment Distribution Comparison by Aspect",
                     text_auto=True
                 )
-                fig_bar.update_layout(height=400, legend_title="Sentimen")
+                fig_bar.update_layout(height=400, legend_title="Sentiment")
                 st.plotly_chart(fig_bar, use_container_width=True)
 
         with row1_col2:
             df_overall_pie = processor.prepare_overall_sentiment_pie_df(df_labeled)
-            if not df_overall_pie.empty and df_overall_pie["Jumlah"].sum() > 0:
+            if not df_overall_pie.empty and df_overall_pie["Count"].sum() > 0:
                 fig_overall_pie = px.pie(
                     df_overall_pie,
-                    names="Sentimen",
-                    values="Jumlah",
+                    names="Sentiment",
+                    values="Count",
                     hole=0.35,
-                    title="Persentase Keseluruhan Sentimen",
-                    color="Sentimen",
-                    color_discrete_map={"Positif": "#2ecc71", "Netral": "#f1c40f", "Negatif": "#e74c3c"}
+                    title="Overall Sentiment Share",
+                    color="Sentiment",
+                    color_discrete_map={"Positive": "#2ecc71", "Neutral": "#f1c40f", "Negative": "#e74c3c"}
                 )
                 fig_overall_pie.update_layout(height=400)
                 st.plotly_chart(fig_overall_pie, use_container_width=True)
@@ -366,14 +393,14 @@ if nav_selection == "ANALYTICS":
         row2_col1, row2_col2 = st.columns(2)
 
         with row2_col1:
-            aspect_sums = df_aspect_sent.groupby("Aspek")["Jumlah"].sum().reset_index() if not df_aspect_sent.empty else pd.DataFrame()
-            if not aspect_sums.empty and aspect_sums["Jumlah"].sum() > 0:
+            aspect_sums = df_aspect_sent.groupby("Aspect")["Count"].sum().reset_index() if not df_aspect_sent.empty else pd.DataFrame()
+            if not aspect_sums.empty and aspect_sums["Count"].sum() > 0:
                 fig_donut = px.pie(
                     aspect_sums,
-                    names="Aspek",
-                    values="Jumlah",
+                    names="Aspect",
+                    values="Count",
                     hole=0.45,
-                    title="Proporsi Diskusi per Aspek",
+                    title="Discussion Share by Aspect",
                     color_discrete_sequence=px.colors.qualitative.Pastel
                 )
                 fig_donut.update_layout(height=400)
@@ -388,13 +415,13 @@ if nav_selection == "ANALYTICS":
                 color_continuous_scale="Blues",
                 text_auto=True,
                 aspect="auto",
-                title="Matriks Ko-okurensi Kemunculan Aspek"
+                title="Aspect Co-occurrence Matrix"
             )
             fig_matrix.update_layout(
                 height=400,
                 coloraxis_showscale=False,
-                xaxis_title="Aspek",
-                yaxis_title="Aspek"
+                xaxis_title="Aspect",
+                yaxis_title="Aspect"
             )
             st.plotly_chart(fig_matrix, use_container_width=True)
 
@@ -408,17 +435,17 @@ if nav_selection == "ANALYTICS":
             if not df_wc_dist.empty:
                 fig_box = px.box(
                     df_wc_dist,
-                    x="Sentimen",
-                    y="Jumlah Kata",
-                    color="Sentimen",
-                    color_discrete_map={"Positif": "#2ecc71", "Netral": "#f1c40f", "Negatif": "#e74c3c"},
-                    title="Distribusi Panjang Kata Komentar per Sentimen",
+                    x="Sentiment",
+                    y="Word Count",
+                    color="Sentiment",
+                    color_discrete_map={"Positive": "#2ecc71", "Neutral": "#f1c40f", "Negative": "#e74c3c"},
+                    title="Comment Word Count Distribution by Sentiment",
                     points="outliers"
                 )
                 fig_box.update_layout(height=400, showlegend=False)
                 st.plotly_chart(fig_box, use_container_width=True)
             else:
-                st.info("Data tidak cukup untuk menampilkan distribusi panjang kata.")
+                st.info("Insufficient data to display word count distribution.")
 
         with row3_col2:
             tot_lbls = metrics['total_labels']
@@ -431,26 +458,26 @@ if nav_selection == "ANALYTICS":
 
             st.markdown(f"""
             <div style="background-color: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 25px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); height: 400px; display: flex; flex-direction: column; justify-content: center;">
-                <h4 style="color: #58a6ff; margin-top: 0;">Akumulasi Ringkasan Label Sentimen</h4>
-                <p style="color: #8b949e; font-size: 0.95rem;">Rincian total anotasi sentimen konsumen EV China pada 4 aspek utama (Infrastruktur, Ekonomi, Kualitas, Purnajual):</p>
+                <h4 style="color: #58a6ff; margin-top: 0;">Cumulative Sentiment Label Summary</h4>
+                <p style="color: #8b949e; font-size: 0.95rem;">Breakdown of total Chinese EV consumer sentiment annotations across 4 key aspects (Infrastructure, Economy, Quality, After-Sales):</p>
                 <hr style="margin: 15px 0; border-color: #30363d;">
                 <div style="font-size: 1.05rem; line-height: 2.2; font-weight: 600;">
-                    <div>📝 Total Anotasi Label: <span style="color: #f0f6fc;">{tot_lbls:,}</span></div>
-                    <div>🟢 Sentimen Positif: <span style="color: #2ecc71;">{pos_c:,} ({pos_p:.1f}%)</span></div>
-                    <div>🟡 Sentimen Netral: <span style="color: #f1c40f;">{neu_c:,} ({neu_p:.1f}%)</span></div>
-                    <div>🔴 Sentimen Negatif: <span style="color: #e74c3c;">{neg_c:,} ({neg_p:.1f}%)</span></div>
+                    <div>📝 Total Label Annotations: <span style="color: #f0f6fc;">{tot_lbls:,}</span></div>
+                    <div>🟢 Positive Sentiment: <span style="color: #2ecc71;">{pos_c:,} ({pos_p:.1f}%)</span></div>
+                    <div>🟡 Neutral Sentiment: <span style="color: #f1c40f;">{neu_c:,} ({neu_p:.1f}%)</span></div>
+                    <div>🔴 Negative Sentiment: <span style="color: #e74c3c;">{neg_c:,} ({neg_p:.1f}%)</span></div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
 
     # TAB 2: ASPECT DEEP-DIVE
     with tab_deepdive:
-        st.subheader("🔍 Analisis Kata Kunci & Sentimen per Aspek Spesifik")
+        st.subheader("🔍 Keyword & Sentiment Analysis per Specific Aspect")
         subtab_infra, subtab_ekonomi, subtab_kualitas, subtab_purnajual = st.tabs([
-            "🔌 Infrastruktur",
-            "💰 Ekonomi & Harga",
-            "🚗 Kualitas & Durabilitas",
-            "🛠️ Purnajual & Layanan"
+            "🔌 Infrastructure",
+            "💰 Economy & Price",
+            "🚗 Quality & Durability",
+            "🛠️ After-Sales & Service"
         ])
 
         VISUALIZATION_STOPWORDS = set([
@@ -465,49 +492,57 @@ if nav_selection == "ANALYTICS":
         ])
 
         subtabs = [
-            ("infra_sentiment", subtab_infra, "Infrastruktur, SPKLU, dan Jarak Tempuh"),
-            ("ekonomi_sentiment", subtab_ekonomi, "Ekonomi, Harga EV, dan Garansi"),
-            ("kualitas_sentiment", subtab_kualitas, "Kualitas, Desain, Durabilitas, dan Performa"),
-            ("purnajual_sentiment", subtab_purnajual, "Purnajual & Layanan Dealer")
+            ("infra_sentiment", subtab_infra, "Infrastructure, Charging Stations & Range"),
+            ("ekonomi_sentiment", subtab_ekonomi, "Economy, EV Pricing & Incentives"),
+            ("kualitas_sentiment", subtab_kualitas, "Quality, Design, Durability & Performance"),
+            ("purnajual_sentiment", subtab_purnajual, "After-Sales & Dealer Service")
         ]
 
         for col_name, subtab_obj, label_title in subtabs:
             with subtab_obj:
                 if col_name in df_labeled.columns:
                     aspect_df = df_labeled[df_labeled[col_name].notnull()]
-                    st.write(f"**Total Komentar Membahas {label_title}:** `{len(aspect_df):,}` komentar")
+                    st.write(f"**Total Comments Discussing {label_title}:** `{len(aspect_df):,}` comments")
 
                     c1, c2 = st.columns([1, 1])
                     with c1:
                         s_counts = aspect_df[col_name].astype(str).str.lower().value_counts()
-                        df_s = pd.DataFrame({'Sentimen': s_counts.index.str.capitalize(), 'Jumlah': s_counts.values})
-                        fig_p = px.pie(df_s, names='Sentimen', values='Jumlah', title=f"Distribusi Sentimen - {label_title}",
-                                       color='Sentimen', color_discrete_map={"Positif": "#2ecc71", "Netral": "#f1c40f", "Negatif": "#e74c3c"})
+                        df_s = pd.DataFrame({
+                            'Sentiment': [SENTIMENT_DISPLAY_MAP.get(s, s.capitalize()) for s in s_counts.index],
+                            'Count': s_counts.values
+                        })
+                        fig_p = px.pie(
+                            df_s,
+                            names='Sentiment',
+                            values='Count',
+                            title=f"Sentiment Distribution - {label_title}",
+                            color='Sentiment',
+                            color_discrete_map={"Positive": "#2ecc71", "Neutral": "#f1c40f", "Negative": "#e74c3c"}
+                        )
                         st.plotly_chart(fig_p, use_container_width=True)
 
                     with c2:
-                        st.markdown("**☁️ WordCloud Ringkasan Keseluruhan**")
+                        st.markdown("**☁️ Overall Keyword WordCloud**")
                         texts = aspect_df['text_cleaned'].dropna().astype(str).tolist() if 'text_cleaned' in aspect_df.columns else aspect_df['text_original'].dropna().astype(str).tolist()
-                        combined_text = " ".join(texts)
-                        if len(combined_text.strip()) > 5:
-                            wc = WordCloud(width=500, height=300, background_color="white", colormap="Dark2", stopwords=VISUALIZATION_STOPWORDS).generate(combined_text)
-                            fig_wc, ax_wc = plt.subplots(figsize=(6, 4))
-                            ax_wc.imshow(wc, interpolation="bilinear")
-                            ax_wc.axis("off")
-                            st.pyplot(fig_wc)
-                            plt.close(fig_wc)
-                        else:
-                            st.info("Teks tidak cukup untuk membuat WordCloud.")
+                        render_wordcloud(
+                            texts=texts,
+                            width=600,
+                            height=360,
+                            colormap="Set2",
+                            stopwords=VISUALIZATION_STOPWORDS,
+                            empty_msg="Insufficient text to generate WordCloud.",
+                            max_words=80
+                        )
 
                     st.markdown("---")
-                    st.markdown(f"#### ☁️ WordCloud Kata Kunci Per-Sentimen — {label_title}")
-                    st.caption("Membandingkan topik & kata kunci utama pada sentimen Positif, Netral, dan Negatif.")
+                    st.markdown(f"#### ☁️ Per-Sentiment Keyword WordCloud — {label_title}")
+                    st.caption("Comparing dominant topics and keywords across Positive, Neutral, and Negative sentiments.")
 
                     c_pos, c_neu, c_neg = st.columns(3)
                     sentiment_configs = [
-                        ("positif", "Positif", "🟢", "Greens", "#2ecc71", c_pos),
-                        ("netral", "Netral", "🟡", "YlOrBr", "#f1c40f", c_neu),
-                        ("negatif", "Negatif", "🔴", "Reds", "#e74c3c", c_neg)
+                        ("positif", "Positive", "🟢", "YlGn", "#2ecc71", c_pos),
+                        ("netral", "Neutral", "🟡", "Wistia", "#f1c40f", c_neu),
+                        ("negatif", "Negative", "🔴", "autumn", "#e74c3c", c_neg)
                     ]
 
                     for sent_code, sent_label, icon, cmap_name, text_color, col_obj in sentiment_configs:
@@ -518,37 +553,28 @@ if nav_selection == "ANALYTICS":
                             
                             if count_val > 0:
                                 s_texts = sub_df['text_cleaned'].dropna().astype(str).tolist() if 'text_cleaned' in sub_df.columns else sub_df['text_original'].dropna().astype(str).tolist()
-                                s_combined = " ".join(s_texts)
-                                if len(s_combined.strip()) > 5:
-                                    s_wc = WordCloud(
-                                        width=400,
-                                        height=280,
-                                        background_color="white",
-                                        colormap=cmap_name,
-                                        max_words=60,
-                                        collocations=False,
-                                        stopwords=VISUALIZATION_STOPWORDS
-                                    ).generate(s_combined)
-                                    fig_swc, ax_swc = plt.subplots(figsize=(5, 3.5))
-                                    ax_swc.imshow(s_wc, interpolation="bilinear")
-                                    ax_swc.axis("off")
-                                    st.pyplot(fig_swc)
-                                    plt.close(fig_swc)
-                                else:
-                                    st.info(f"Teks tidak cukup untuk WordCloud {sent_label}.")
+                                render_wordcloud(
+                                    texts=s_texts,
+                                    width=420,
+                                    height=280,
+                                    colormap=cmap_name,
+                                    stopwords=VISUALIZATION_STOPWORDS,
+                                    empty_msg=f"Insufficient text for {sent_label} WordCloud.",
+                                    max_words=60
+                                )
                             else:
-                                st.info(f"Belum ada data sentimen {sent_label}.")
+                                st.info(f"No {sent_label} sentiment data available.")
 
     # TAB 3: TOP LIKED COMMENTS
     with tab_toplikes:
-        st.subheader("⭐ Komentar Terpopuler")
+        st.subheader("⭐ Most Popular Comments")
         f_col1, f_col2, f_col3 = st.columns(3)
         with f_col1:
-            sel_aspect = st.selectbox("Pilih Aspek:", list(ASPECT_NAMES.values()))
+            sel_aspect = st.selectbox("Select Aspect:", list(ASPECT_NAMES.values()))
         with f_col2:
-            sel_sentiment = st.selectbox("Pilih Sentimen:", ["Positif", "Netral", "Negatif"])
+            sel_sentiment = st.selectbox("Select Sentiment:", ["Positive", "Neutral", "Negative"])
         with f_col3:
-            top_n_count = st.slider("Jumlah Komentar Ditampilkan:", 3, 20, 5)
+            top_n_count = st.slider("Number of Comments to Display:", 3, 20, 5)
 
         inv_aspect_names = {v: k for k, v in ASPECT_NAMES.items()}
         target_aspect_col = inv_aspect_names[sel_aspect]
@@ -573,12 +599,12 @@ if nav_selection == "ANALYTICS":
 </div>""", unsafe_allow_html=True)
 
         else:
-            st.info(f"Tidak ada komentar ditemukan untuk Aspek **{sel_aspect}** dengan Sentimen **{sel_sentiment}**.")
+            st.info(f"No comments found for Aspect **{sel_aspect}** with Sentiment **{sel_sentiment}**.")
 
     # TAB 4: DATA VIEWER
     with tab_dataviewer:
-        st.subheader("📋 Tabel Data Master Berlabel")
-        search_query = st.text_input("🔍 Cari Teks Komentar:")
+        st.subheader("📋 Labeled Master Data Table")
+        search_query = st.text_input("🔍 Search Comment Text:")
         
         df_display = df_labeled.copy()
         if search_query:
@@ -591,7 +617,7 @@ if nav_selection == "ANALYTICS":
         std_export_df = processor.standardize_output_dataframe(df_labeled)
         csv_data = std_export_df.to_csv(index=False, encoding="utf-8-sig")
         st.download_button(
-            label="📥 Unduh Data Master Berlabel (CSV Standard)",
+            label="📥 Download Labeled Master Data (Standard CSV)",
             data=csv_data,
             file_name="master_labeled_comments_export.csv",
             mime="text/csv"
@@ -608,22 +634,28 @@ else:
     if xlm_engine and xlm_engine.is_weights_loaded:
         st.success(f"⚡ **Inference Engine Ready:** XLM-RoBERTa Fine-Tuned Model Loaded | **Device:** `{xlm_engine.device}`")
     else:
-        st.info("⚡ **Serverless Cloud API Engine Active:** Menggunakan Cloud API & Gemini Engine (RAM Optimized untuk Cloud)")
+        st.info("⚡ **Serverless Cloud API Engine Active:** Using Cloud API & Gemini Engine (RAM Optimized for Cloud)")
 
     col_raw_title, col_raw_sample = st.columns([2.5, 1])
     with col_raw_title:
-        st.markdown("#### 📂 Unggah Komentar Mentah YouTube API (CSV)")
+        st.markdown("#### 📂 Upload Raw YouTube API Comments (CSV)")
     with col_raw_sample:
+        public_raw_sample = Path("data/samples/sample_raw_comments.csv")
         dummy_sample_path = Path("data/dummy/dummy_inference_sample.csv")
         interim_sample_path = Path("data/interim/valid_labeled_comments.csv")
-        target_raw_sample = dummy_sample_path if dummy_sample_path.exists() else interim_sample_path
+        if public_raw_sample.exists():
+            target_raw_sample = public_raw_sample
+        elif dummy_sample_path.exists():
+            target_raw_sample = dummy_sample_path
+        else:
+            target_raw_sample = interim_sample_path
         
         if target_raw_sample.exists():
-            if st.button("🧪 Gunakan Data Sampel", use_container_width=True, help=f"Muat data sampel {target_raw_sample.name}"):
+            if st.button("🧪 Load Sample Data", use_container_width=True, help=f"Load sample dataset {target_raw_sample.name}"):
                 st.session_state["mode2_use_sample"] = True
 
     raw_file = st.file_uploader(
-        "📂 Unggah Komentar Mentah YouTube API (CSV):",
+        "📂 Upload Raw YouTube API Comments (CSV):",
         type=["csv"],
         key="mode2_main_uploader",
         label_visibility="collapsed"
@@ -635,29 +667,29 @@ else:
         st.session_state["mode2_use_sample"] = False
         try:
             df_raw = pd.read_csv(raw_file, encoding="utf-8-sig")
-            st.success(f"✅ Berhasil membaca berkas mentah: `{raw_file.name}` ({len(df_raw):,} baris data)")
+            st.success(f"✅ Successfully loaded raw file: `{raw_file.name}` ({len(df_raw):,} rows)")
         except Exception as e:
-            st.error(f"❌ Gagal membaca file CSV mentah: {e}")
+            st.error(f"❌ Failed to read raw CSV file: {e}")
             st.stop()
     elif st.session_state.get("mode2_use_sample", False) and target_raw_sample.exists():
         try:
             df_raw = pd.read_csv(target_raw_sample, encoding="utf-8-sig")
-            st.info(f"💡 Menggunakan Data Sampel Bawaan: `{target_raw_sample.name}` ({len(df_raw):,} baris data)")
+            st.info(f"💡 Using Built-in Sample Data: `{target_raw_sample.name}` ({len(df_raw):,} rows)")
         except Exception as e:
-            st.error(f"❌ Gagal membaca file data sampel: {e}")
+            st.error(f"❌ Failed to read sample data file: {e}")
             st.stop()
     else:
-        st.info("👆 Silakan unggah berkas CSV mentah Anda atau klik **Gunakan Data Sampel** untuk pengujian inferensi.")
+        st.info("👆 Please upload your raw CSV file or click **Load Sample Data** to test inference.")
         st.stop()
 
-    st.subheader("Pratinjau Teks Mentah")
+    st.subheader("Raw Text Preview")
     st.dataframe(df_raw.head(5), use_container_width=True)
 
-    if st.button("Jalankan Pelabelan Otomatis (XLM-RoBERTa Engine)"):
-        with st.spinner("Memuat model XLM-RoBERTa & menyiapkan pipeline..."):
+    if st.button("Run Auto-Labeling (XLM-RoBERTa Engine)"):
+        with st.spinner("Loading XLM-RoBERTa model & preparing pipeline..."):
             xlm_engine = get_xlm_engine()
 
-        st.info("Memproses pembersihan teks (text cleaner) & inferensi multi-head...")
+        st.info("Running text cleaning & multi-head inference...")
         
         # Step 1: Text Cleaning
         if "text_cleaned" not in df_raw.columns:
@@ -670,7 +702,7 @@ else:
 
         def update_progress(pct):
             progress_bar.progress(pct)
-            status_text.text(f"Memproses inferensi XLM-RoBERTa: {int(pct*100)}%")
+            status_text.text(f"Running XLM-RoBERTa inference: {int(pct*100)}%")
 
         texts_to_predict = df_raw["text_cleaned"].tolist()
         predictions_dict = xlm_engine.predict_batch(texts_to_predict, batch_size=16, progress_callback=update_progress)
@@ -679,22 +711,22 @@ else:
         for col_name, preds in predictions_dict.items():
             df_raw[col_name] = preds
 
-        st.success("Pelabelan Otomatis XLM-RoBERTa Selesai!")
+        st.success("XLM-RoBERTa Auto-Labeling Completed!")
 
         # Standardize output columns WITHOUT human_* or rule_* engine columns
         df_final_output = processor.standardize_output_dataframe(df_raw)
 
-        st.subheader("📋 Hasil Pelabelan Otomatis (Cuplikan 10 Baris)")
+        st.subheader("📋 Auto-Labeling Results (First 10 Rows)")
         st.dataframe(df_final_output.head(10), use_container_width=True)
 
         # Download Button
         csv_export = df_final_output.to_csv(index=False, encoding="utf-8-sig")
         
         st.markdown("---")
-        st.success("💡 **Petunjuk Langkah Selanjutnya:** Unduh berkas CSV berlabel di bawah ini, kemudian Anda dapat beralih ke **Dashboard** di sidebar untuk langsung menganalisis hasilnya!")
+        st.success("💡 **Next Step:** Download the labeled CSV file below, then switch to **ANALYTICS** in the sidebar to explore the results!")
         
         st.download_button(
-            label="📥 Unduh CSV Berlabel (Standard 4 Aspek)",
+            label="📥 Download Labeled CSV (4-Aspect Standard)",
             data=csv_export,
             file_name="yt_comments_xlmroberta_labeled.csv",
             mime="text/csv"
